@@ -133,6 +133,19 @@ export const suggestionBank: readonly Suggestion[] = [
     },
   },
   {
+    id: "amnesty_report",
+    sq: {
+      label: "Raporti i Amnesty International?",
+      question:
+        "Çfarë gjeti raporti i Amnesty International i 10 dhjetorit 2026 për përdorimin e forcës nga policia gjatë protestave në Shqipëri?",
+    },
+    en: {
+      label: "Amnesty International's report?",
+      question:
+        "What did Amnesty International's report of 10 December 2026 find about police use of force during the protests in Albania? Answer in English.",
+    },
+  },
+  {
     id: "protest_safety",
     sq: {
       label: "Siguria në protestë?",
@@ -212,16 +225,21 @@ export const suggestionBank: readonly Suggestion[] = [
   },
 ];
 
-/** Pick four different prompts in random positions when an empty chat opens. */
+/** Shown first in every new chat while it is news; null draws all four at random. */
+export const FEATURED_SUGGESTION: string | null = "amnesty_report";
+
+/** Pick four different prompts when an empty chat opens: the featured one first, the rest in random positions. */
 export function selectSuggestions(
   pageLanguage: string,
   random: () => number = Math.random,
 ): SelectedSuggestion[] {
   const locale = /^en(?:-|$)/i.test(pageLanguage.trim()) ? "en" : "sq";
-  const pool = [...suggestionBank];
-  for (let index = 0; index < SUGGESTION_COUNT; index += 1) {
+  const featured = suggestionBank.filter((entry) => entry.id === FEATURED_SUGGESTION);
+  const pool = suggestionBank.filter((entry) => entry.id !== FEATURED_SUGGESTION);
+  const drawn = SUGGESTION_COUNT - featured.length;
+  for (let index = 0; index < drawn; index += 1) {
     const swapIndex = index + Math.floor(random() * (pool.length - index));
     [pool[index], pool[swapIndex]] = [pool[swapIndex], pool[index]];
   }
-  return pool.slice(0, SUGGESTION_COUNT).map((entry) => ({ id: entry.id, ...entry[locale] }));
+  return [...featured, ...pool.slice(0, drawn)].map((entry) => ({ id: entry.id, ...entry[locale] }));
 }

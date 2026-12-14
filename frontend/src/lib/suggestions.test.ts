@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { selectSuggestions, suggestionBank } from "./suggestions";
+import { FEATURED_SUGGESTION, selectSuggestions, suggestionBank } from "./suggestions";
+
+const pool = suggestionBank.filter((entry) => entry.id !== FEATURED_SUGGESTION);
 
 describe("suggested questions", () => {
-  it("contains nineteen distinct bilingual questions with compact labels", () => {
-    expect(suggestionBank).toHaveLength(19);
-    expect(new Set(suggestionBank.map((entry) => entry.id)).size).toBe(19);
+  it("contains twenty distinct bilingual questions with compact labels", () => {
+    expect(suggestionBank).toHaveLength(20);
+    expect(new Set(suggestionBank.map((entry) => entry.id)).size).toBe(20);
     for (const entry of suggestionBank) {
       for (const locale of ["sq", "en"] as const) {
         expect(entry[locale].label.length).toBeLessThanOrEqual(32);
@@ -18,7 +20,7 @@ describe("suggested questions", () => {
   it("draws four distinct prompts without fetching or generating them", () => {
     const picked = selectSuggestions("sq", () => 0);
     expect(picked).toHaveLength(4);
-    expect(picked.map((entry) => entry.id)).toEqual(["movement", "diaspora", "pulsi", "peak_day"]);
+    expect(picked.map((entry) => entry.id)).toEqual(["amnesty_report", "movement", "diaspora", "pulsi"]);
   });
 
   it("can draw the last entry, including the detained-relative question", () => {
@@ -28,38 +30,44 @@ describe("suggested questions", () => {
   });
 
   it.each(["sq", "en"])("can draw both recent-event questions in %s", (locale) => {
-    const dayIndex = suggestionBank.findIndex((entry) => entry.id === "protest_day_140");
-    const policeIndex = suggestionBank.findIndex((entry) => entry.id === "police_response");
-    const draws = [
-      (dayIndex + 0.5) / suggestionBank.length,
-      (policeIndex - 1 + 0.5) / (suggestionBank.length - 1),
-    ];
+    const dayIndex = pool.findIndex((entry) => entry.id === "protest_day_140");
+    const policeIndex = pool.findIndex((entry) => entry.id === "police_response");
+    const draws = [(dayIndex + 0.5) / pool.length, (policeIndex - 1 + 0.5) / (pool.length - 1)];
     const picked = selectSuggestions(locale, () => draws.shift() ?? 0);
-    expect(picked.slice(0, 2).map((entry) => entry.id)).toEqual(["protest_day_140", "police_response"]);
-    expect(picked.slice(0, 2).map((entry) => entry.label)).toEqual(
+    expect(picked.slice(1, 3).map((entry) => entry.id)).toEqual(["protest_day_140", "police_response"]);
+    expect(picked.slice(1, 3).map((entry) => entry.label)).toEqual(
       locale === "sq"
         ? ["Çfarë ndodhi më 17 tetor?", "Si reagoi policia?"]
         : ["What happened on 17 October?", "How did police respond?"],
     );
   });
 
-  it.each(suggestionBank)("can draw $id in both languages", (entry) => {
-    const draw = (suggestionBank.indexOf(entry) + 0.5) / suggestionBank.length;
+  it.each(pool)("can draw $id in both languages", (entry) => {
+    const draw = (pool.indexOf(entry) + 0.5) / pool.length;
     for (const locale of ["sq", "en"] as const) {
       const picked = selectSuggestions(locale, () => draw);
       expect(picked).toHaveLength(4);
-      expect(picked[0]).toEqual({ id: entry.id, ...entry[locale] });
-      expect(picked[0].id).not.toBe(picked[1].id);
+      expect(picked[1]).toEqual({ id: entry.id, ...entry[locale] });
       expect(new Set(picked.map((suggestion) => suggestion.id)).size).toBe(4);
     }
   });
 
+  it.each([0, 0.3, 0.999])("shows the featured Amnesty report first and only once (draw %s)", (draw) => {
+    for (const locale of ["sq", "en"] as const) {
+      const picked = selectSuggestions(locale, () => draw);
+      expect(picked[0].id).toBe("amnesty_report");
+      expect(picked.filter((suggestion) => suggestion.id === "amnesty_report")).toHaveLength(1);
+    }
+    expect(selectSuggestions("sq", () => 0)[0].label).toBe("Raporti i Amnesty International?");
+    expect(selectSuggestions("en", () => 0)[0].question).toContain("10 December 2026");
+  });
+
   it("uses English on English pages and Albanian otherwise", () => {
     const english = selectSuggestions("en-US", () => 0);
-    expect(english[0].label).toBe("Flamingo Revolution?");
-    expect(english[0].question).toContain("Answer in English.");
-    expect(selectSuggestions("sq-AL", () => 0)[0].label).toBe("Revolucioni Flamingo?");
-    expect(selectSuggestions("", () => 0)[0].label).toBe("Revolucioni Flamingo?");
+    expect(english[1].label).toBe("Flamingo Revolution?");
+    expect(english[1].question).toContain("Answer in English.");
+    expect(selectSuggestions("sq-AL", () => 0)[1].label).toBe("Revolucioni Flamingo?");
+    expect(selectSuggestions("", () => 0)[1].label).toBe("Revolucioni Flamingo?");
   });
 
   it("keeps the short protest label but sends the clarified question", () => {

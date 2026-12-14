@@ -24,6 +24,7 @@ SuggestionId = Literal[
     "why_protesting",
     "protest_day_140",
     "police_response",
+    "amnesty_report",
     "protest_safety",
     "free_legal_help",
     "arrest_rights",
